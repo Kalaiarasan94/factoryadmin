@@ -3,6 +3,7 @@ dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
+import pool from './config/db';
 import authRoutes from './routes/auth';
 import userRoutes from './routes/users';
 import inventoryRoutes from './routes/inventory';
@@ -47,6 +48,31 @@ app.use('/api/vendors', vendorRoutes);
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'OK', message: 'Admin Backend is running' });
+});
+
+app.get('/api/db', async (req, res) => {
+    try {
+        const client = await pool.connect();
+        const result = await client.query('SELECT current_database(), now()');
+        client.release();
+        res.json({
+            status: 'Connected',
+            database: result.rows[0].current_database,
+            time: result.rows[0].now,
+            config: {
+                host: pool.options.host,
+                database: pool.options.database,
+                port: pool.options.port
+            }
+        });
+    } catch (err: any) {
+        console.error('Database connection error:', err);
+        res.status(500).json({
+            status: 'Disconnected',
+            error: err.message,
+            details: err.code
+        });
+    }
 });
 
 app.listen(PORT, () => {
